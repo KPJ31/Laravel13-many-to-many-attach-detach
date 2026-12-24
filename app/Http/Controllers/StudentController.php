@@ -6,18 +6,17 @@ use App\Models\Course;
 use App\Models\Student;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 class StudentController extends Controller
 {
-    public function index(): View
+    public function index()
     {
         $students = Student::withCount('courses')->orderBy('name')->get();
 
         return view('students.index', compact('students'));
     }
 
-    public function create(): View
+    public function create()
     {
         return view('students.create');
     }
@@ -34,7 +33,7 @@ class StudentController extends Controller
         return redirect()->route('students.index')->with('success', 'Student added.');
     }
 
-    public function show(Student $student): View
+    public function show(Student $student)
     {
         $student->load('courses');
         $availableCourses = Course::whereNotIn('id', $student->courses->pluck('id'))->orderBy('name')->get();
@@ -42,7 +41,7 @@ class StudentController extends Controller
         return view('students.show', compact('student', 'availableCourses'));
     }
 
-    public function edit(Student $student): View
+    public function edit(Student $student)
     {
         return view('students.edit', compact('student'));
     }

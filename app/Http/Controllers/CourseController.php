@@ -5,18 +5,17 @@ namespace App\Http\Controllers;
 use App\Models\Course;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 class CourseController extends Controller
 {
-    public function index(): View
+    public function index()
     {
         $courses = Course::withCount('students')->orderBy('name')->get();
 
         return view('courses.index', compact('courses'));
     }
 
-    public function create(): View
+    public function create()
     {
         return view('courses.create');
     }
@@ -34,12 +33,12 @@ class CourseController extends Controller
         return redirect()->route('courses.index')->with('success', 'Course added.');
     }
 
-    public function show(Course $course): View
+    public function show(Course $course)
     {
         return view('courses.show', compact('course'));
     }
 
-    public function edit(Course $course): View
+    public function edit(Course $course)
     {
         return view('courses.edit', compact('course'));
     }
