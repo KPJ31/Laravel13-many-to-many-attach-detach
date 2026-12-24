@@ -14,9 +14,6 @@ Route::get('/students/{student}/edit', [StudentController::class, 'edit'])->name
 Route::put('/students/{student}', [StudentController::class, 'update'])->name('students.update');
 Route::delete('/students/{student}', [StudentController::class, 'destroy'])->name('students.destroy');
 
-Route::post('/students/{student}/courses', [StudentController::class, 'attachCourses'])->name('students.courses.attach');
-Route::delete('/students/{student}/courses/{course}', [StudentController::class, 'detachCourse'])->name('students.courses.detach');
-
 Route::get('/courses', [CourseController::class, 'index'])->name('courses.index');
 Route::get('/courses/create', [CourseController::class, 'create'])->name('courses.create');
 Route::post('/courses', [CourseController::class, 'store'])->name('courses.store');

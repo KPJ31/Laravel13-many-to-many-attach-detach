@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Course;
 use App\Models\Student;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class StudentController extends Controller
@@ -18,69 +17,66 @@ class StudentController extends Controller
 
     public function create()
     {
-        return view('students.create');
+        $courses = Course::orderBy('name')->get();
+
+        return view('students.create', compact('courses'));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:students,email',
+            'course_ids' => 'sometimes|array',
+            'course_ids.*' => 'exists:courses,id',
         ]);
 
-        Student::create($validated);
+        $courseIds = $validated['course_ids'] ?? [];
+        unset($validated['course_ids']);
 
-        return redirect()->route('students.index')->with('success', 'Student added.');
+        $student = Student::create($validated);
+        $student->courses()->attach($courseIds);
+
+        return redirect()->route('students.show', $student)->with('success', 'Student added.');
     }
 
     public function show(Student $student)
     {
         $student->load('courses');
-        $availableCourses = Course::whereNotIn('id', $student->courses->pluck('id'))->orderBy('name')->get();
 
-        return view('students.show', compact('student', 'availableCourses'));
+        return view('students.show', compact('student'));
     }
 
     public function edit(Student $student)
     {
-        return view('students.edit', compact('student'));
+        $student->load('courses');
+        $courses = Course::orderBy('name')->get();
+
+        return view('students.edit', compact('student', 'courses'));
     }
 
-    public function update(Request $request, Student $student): RedirectResponse
+    public function update(Request $request, Student $student)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:students,email,'.$student->id,
+            'course_ids' => 'sometimes|array',
+            'course_ids.*' => 'exists:courses,id',
         ]);
 
-        $student->update($validated);
+        $courseIds = $validated['course_ids'] ?? [];
+        unset($validated['course_ids']);
 
-        return redirect()->route('students.index')->with('success', 'Student updated.');
+        $student->update($validated);
+        $student->courses()->sync($courseIds);
+
+        return redirect()->route('students.show', $student)->with('success', 'Student updated.');
     }
 
-    public function destroy(Student $student): RedirectResponse
+    public function destroy(Student $student)
     {
         $student->delete();
 
         return redirect()->route('students.index')->with('success', 'Student deleted.');
-    }
-
-    public function attachCourses(Request $request, Student $student): RedirectResponse
-    {
-        $validated = $request->validate([
-            'course_ids' => 'required|array|min:1',
-            'course_ids.*' => 'required|exists:courses,id',
-        ]);
-
-        $student->courses()->attach($validated['course_ids']);
-
-        return redirect()->route('students.show', $student)->with('success', 'Selected courses attached to student.');
-    }
-
-    public function detachCourse(Student $student, Course $course): RedirectResponse
-    {
-        $student->courses()->detach($course->id);
-
-        return redirect()->route('students.show', $student)->with('success', 'Course detached from student.');
     }
 }

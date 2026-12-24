@@ -5,7 +5,7 @@ A small Laravel project for learning how students and courses can have a many-to
 - A student can take many courses.
 - A course can have many students.
 - The `course_student` table connects students and courses.
-- On a student's page, select several courses with checkboxes and attach them together. You can detach a course from that same page.
+- Select courses while creating or editing a student. Unchecking a course while editing detaches it when you save.
 
 ## Requirements
 
@@ -123,28 +123,29 @@ $validated = $request->validate([
 ]);
 ```
 
-Then `attach()` adds the selected course IDs to the pivot table:
+When creating a student, `attach()` adds the selected course IDs to the pivot table:
 
 ```php
 $student->courses()->attach($validated['course_ids']);
 ```
 
-To detach one course, the controller removes that course's link from the pivot table:
+When editing a student, `sync()` updates the pivot rows to match the checked courses:
 
 ```php
-$student->courses()->detach($course->id);
+$student->courses()->sync($courseIds);
 ```
 
-`detach()` removes the relationship row. It does not delete the student or the course.
+If you uncheck a course, `sync()` removes that relationship from the pivot table. It does not delete the student or course. Newly checked courses are attached automatically.
 
 ## Page flow
 
-1. Open **Students** and add a student.
-2. Open **Courses** and add one or more courses.
-3. Return to **Students** and select a student.
-4. Check one or more available courses and click **Attach courses**.
-5. Click **Detach course** beside an enrolled course to remove that enrollment.
-6. Open a course to see its enrolled students.
+1. Open **Courses** and add one or more courses.
+2. Open **Students** and select **Add student**.
+3. Enter the student's details and check any courses they will take.
+4. Save the student. Their details and course enrollments are saved together.
+5. To change enrollments, open the student and select **Edit student and courses**.
+6. Check a course to attach it, or uncheck a course to detach it, then save changes.
+7. Open a course to see its enrolled students.
 
 ## Main files
 
@@ -152,7 +153,7 @@ $student->courses()->detach($course->id);
 | --- | --- |
 | `app/Models/Student.php` | Student fields and the `courses()` relationship |
 | `app/Models/Course.php` | Course fields and the `students()` relationship |
-| `app/Http/Controllers/StudentController.php` | Student pages and course attach/detach actions |
+| `app/Http/Controllers/StudentController.php` | Student pages and course enrollment updates |
 | `app/Http/Controllers/CourseController.php` | Course pages and CRUD actions |
 | `routes/web.php` | Named routes for each page and action |
 | `database/migrations/` | Creates students, courses, and the pivot table |
@@ -187,7 +188,7 @@ The main route names are:
 | Save changes | `students.update` | `courses.update` |
 | Delete | `students.destroy` | `courses.destroy` |
 
-The enrollment routes are `students.courses.attach` and `students.courses.detach`.
+Student course selections are submitted through the student create and update routes.
 
 ## What happens when you submit a form
 
@@ -196,8 +197,9 @@ For example, adding a student follows this path:
 1. `resources/views/students/create.blade.php` displays the form.
 2. The form sends a `POST` request to the `students.store` route. `@csrf` adds Laravel's form security token.
 3. `StudentController::store()` validates the name and email.
-4. `Student::create($validated)` saves the student to the `students` table.
-5. Laravel redirects to the student list and displays a success message.
+4. `Student::create($validated)` saves the student's details to `students`.
+5. `attach()` saves selected course links in `course_student`.
+6. Laravel redirects to the new student's page and displays a success message.
 
 Editing uses a `PUT` request. HTML forms do not support `PUT` directly, so Blade's `@method('PUT')` tells Laravel which request method to use. Deleting works the same way with `@method('DELETE')`.
 
@@ -209,10 +211,10 @@ The student and course controllers use the same simple CRUD pattern:
 | --- | --- |
 | `index` | Gets records and displays the list page |
 | `create` | Displays an empty form |
-| `store` | Validates and saves a new record |
+| `store` | Validates and saves a new record; for students, attaches selected courses |
 | `show` | Displays one record |
 | `edit` | Displays a form filled with the saved values |
-| `update` | Validates and saves edits |
+| `update` | Validates and saves edits; for students, syncs selected courses |
 | `destroy` | Deletes a record |
 
 The `Student $student` and `Course $course` parameters use route model binding. For a URL such as `/students/4`, Laravel finds student 4 and passes the model into the controller. If there is no matching record, Laravel returns a not-found response.
@@ -226,7 +228,7 @@ The `Student $student` and `Course $course` parameters use route model binding. 
 | Course name | `required|string|max:255` | A course name must be provided |
 | Course code | `required|string|max:30|unique:courses,code` | A short, unique course code is required |
 | Course description | `nullable|string|max:2000` | A description is optional |
-| Selected course IDs | `required|array|min:1` | At least one checkbox must be selected |
+| Selected course IDs | `sometimes|array` | Course selection is optional |
 | Each selected course | `exists:courses,id` | Every submitted ID must belong to an existing course |
 
 If validation fails, Laravel returns to the form and makes the error messages available to the Blade `@error` blocks beside each field.

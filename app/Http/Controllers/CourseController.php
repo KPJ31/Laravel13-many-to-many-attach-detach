@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Course;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class CourseController extends Controller
@@ -20,7 +19,7 @@ class CourseController extends Controller
         return view('courses.create');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -43,7 +42,7 @@ class CourseController extends Controller
         return view('courses.edit', compact('course'));
     }
 
-    public function update(Request $request, Course $course): RedirectResponse
+    public function update(Request $request, Course $course)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -56,7 +55,7 @@ class CourseController extends Controller
         return redirect()->route('courses.index')->with('success', 'Course updated.');
     }
 
-    public function destroy(Course $course): RedirectResponse
+    public function destroy(Course $course)
     {
         $course->delete();
 
