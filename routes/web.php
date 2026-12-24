@@ -13,6 +13,7 @@ Route::get('/students/{student}', [StudentController::class, 'show'])->name('stu
 Route::get('/students/{student}/edit', [StudentController::class, 'edit'])->name('students.edit');
 Route::put('/students/{student}', [StudentController::class, 'update'])->name('students.update');
 Route::delete('/students/{student}', [StudentController::class, 'destroy'])->name('students.destroy');
+
 Route::post('/students/{student}/courses', [StudentController::class, 'attachCourses'])->name('students.courses.attach');
 Route::delete('/students/{student}/courses/{course}', [StudentController::class, 'detachCourse'])->name('students.courses.detach');
 
@@ -22,4 +23,5 @@ Route::post('/courses', [CourseController::class, 'store'])->name('courses.store
 Route::get('/courses/{course}', [CourseController::class, 'show'])->name('courses.show');
 Route::get('/courses/{course}/edit', [CourseController::class, 'edit'])->name('courses.edit');
 Route::put('/courses/{course}', [CourseController::class, 'update'])->name('courses.update');
+
 Route::delete('/courses/{course}', [CourseController::class, 'destroy'])->name('courses.destroy');
