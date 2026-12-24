@@ -1,11 +1,18 @@
-# Student and Course Many-to-Many Project
+# Student and Course Many-to-Many
 
-A small Laravel project for learning how students and courses can have a many-to-many relationship.
+This Laravel project is a beginner example of a **many-to-many relationship**. A student can take several courses, and each course can have several students.
 
-- A student can take many courses.
-- A course can have many students.
-- The `course_student` table connects students and courses.
-- Select courses while creating or editing a student. Unchecking a course while editing detaches it when you save.
+You can create, view, edit, and delete students and courses. Choose courses on the student create form. On the student edit form, checked courses stay selected and unchecked courses are removed when you save.
+
+## What you will learn
+
+- How Laravel uses a pivot table for a many-to-many relationship.
+- How to define `belongsToMany()` in both models.
+- How to save related records with `attach()`.
+- How to remove relationships with `detach()`.
+- How to validate checkbox values and show validation errors.
+- How to write named routes by hand.
+- How Laravel connects routes, controllers, models, migrations, and Blade views.
 
 ## Requirements
 
@@ -13,23 +20,27 @@ A small Laravel project for learning how students and courses can have a many-to
 - Composer
 - MySQL, or another database supported by Laravel
 
-## Run the project
+## Setup and run
 
-1. Install PHP packages:
+1. Install the PHP packages:
 
    ```bash
    composer install
    ```
 
-2. Create your environment file if you do not have one yet:
+2. Create `.env` if it does not exist. In macOS or Linux:
 
    ```bash
    cp .env.example .env
    ```
 
-   In Windows PowerShell, use `Copy-Item .env.example .env`.
+   In Windows PowerShell:
 
-3. Set your database connection in `.env`. For MySQL, update these values to match your local database:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+3. Configure the database values in `.env`. For MySQL, use your own database name, username, and password:
 
    ```env
    DB_CONNECTION=mysql
@@ -40,50 +51,50 @@ A small Laravel project for learning how students and courses can have a many-to
    DB_PASSWORD=
    ```
 
-   Create the `m2mad` database in MySQL first, or use the name of a database you already have.
+   Create the database named in `DB_DATABASE` in MySQL before running migrations.
 
-4. Create the Laravel application key and database tables:
+4. Generate an application key and create the tables:
 
    ```bash
    php artisan key:generate
    php artisan migrate
    ```
 
-5. Start the local server:
+5. Start Laravel's local server:
 
    ```bash
    php artisan serve
    ```
 
-6. Open `http://127.0.0.1:8000`. The home page redirects to the students page.
+6. Open `http://127.0.0.1:8000`. Laravel redirects the home page to the student list.
 
-## Database design
+## How the database is organized
 
 ### `students`
 
-Stores each student's `id`, `name`, and unique `email`.
+Stores a student's `id`, `name`, and unique `email`.
 
 ### `courses`
 
-Stores each course's `id`, `name`, unique `code`, and optional `description`.
+Stores a course's `id`, `name`, unique `code`, and optional `description`.
 
 ### `course_student`
 
-This is the pivot table. A pivot table stores the IDs that connect two tables. Each row connects one student to one course:
+This is the **pivot table**. A pivot table stores the IDs that connect two tables. Each row links one student to one course.
 
 | student_id | course_id | Meaning |
 | --- | --- | --- |
-| 1 | 2 | Student 1 is enrolled in Course 2 |
-| 1 | 3 | Student 1 is also enrolled in Course 3 |
-| 2 | 2 | Student 2 is also enrolled in Course 2 |
+| 1 | 2 | Student 1 takes Course 2 |
+| 1 | 3 | Student 1 also takes Course 3 |
+| 2 | 2 | Student 2 also takes Course 2 |
 
-The `course_id` and `student_id` columns are foreign keys. The unique pair prevents the same course from being attached to the same student twice.
+`student_id` and `course_id` are foreign keys. The unique pair of those columns stops the same course from being linked to the same student more than once.
 
-The table names use Laravel's convention: the two model names in alphabetical order, singular, separated by an underscore: `course_student`.
+Laravel expects the pivot table name to combine the model names in alphabetical order: `Course` and `Student` become `course_student`. It also expects the foreign keys `course_id` and `student_id`.
 
-## How the relationship works
+## Model relationships
 
-The `courses()` method in `Student` tells Laravel to find a student's courses through `course_student`:
+The `Student` model has a `courses()` relationship:
 
 ```php
 public function courses(): BelongsToMany
@@ -92,7 +103,7 @@ public function courses(): BelongsToMany
 }
 ```
 
-The `students()` method in `Course` defines the relationship in the other direction:
+The `Course` model has the opposite `students()` relationship:
 
 ```php
 public function students(): BelongsToMany
@@ -101,158 +112,176 @@ public function students(): BelongsToMany
 }
 ```
 
-Because the table and foreign key names follow Laravel's conventions, `belongsToMany()` can find the pivot table automatically.
+`belongsToMany()` tells Eloquent to use the pivot table to find related records. Laravel can guess the table and foreign key names from the model names, so they do not need to be written as extra arguments here.
 
-Examples:
-
-```php
-$student->courses; // Get this student's courses
-$course->students; // Get the students taking this course
-```
-
-## Attach and detach courses
-
-The student page shows courses that are not attached to that student. The checkbox form sends the selected course IDs as an array called `course_ids`.
-
-In `StudentController`, Laravel checks that at least one course was selected and that every selected course exists:
+You can read the related records like this:
 
 ```php
-$validated = $request->validate([
-    'course_ids' => 'required|array|min:1',
-    'course_ids.*' => 'required|exists:courses,id',
-]);
+$student->courses; // The courses for this student
+$course->students; // The students in this course
 ```
 
-When creating a student, `attach()` adds the selected course IDs to the pivot table:
+## Student course workflow
+
+1. Add courses from the **Courses** page.
+2. Open the **Students** page and choose **Add student**.
+3. Enter the student's name and email. Check any courses they will take.
+4. Save the form. Laravel creates the student and attaches the checked courses.
+5. Open the student and choose **Edit student and courses** to change their courses.
+6. Check or uncheck courses, then save. Checked courses are attached; unchecked courses are detached.
+7. Open a course to see its enrolled students.
+
+The student details page displays the student's courses. Course selection and removal happen in the create and edit forms.
+
+## How `attach()` and `detach()` work
+
+Checkbox fields in the student forms use the name `course_ids[]`. The square brackets make the browser send the selected IDs as an array. For example, selecting courses 2 and 4 sends:
 
 ```php
-$student->courses()->attach($validated['course_ids']);
+['course_ids' => [2, 4]]
 ```
 
-When editing a student, the controller first detaches all current course links, then attaches the checked course IDs:
+### Create a student and attach courses
+
+`StudentController::store()` validates the form. `course_ids` is allowed to be empty, and each provided ID must exist in the `courses` table:
+
+```php
+'course_ids' => 'nullable|array',
+'course_ids.*' => 'exists:courses,id',
+```
+
+The controller removes `course_ids` from the student fields, because that field belongs to the pivot table and is not a column in `students`:
+
+```php
+$courseIds = $validated['course_ids'] ?? [];
+unset($validated['course_ids']);
+```
+
+It creates the student, then `attach()` writes the selected links into `course_student`:
+
+```php
+$student = Student::create($validated);
+$student->courses()->attach($courseIds);
+```
+
+If no courses were checked, `$courseIds` is an empty array and the student is still created.
+
+### Edit a student's courses
+
+When the edit form is saved, the controller gets the checked course IDs and updates the student's details. It then uses these two calls:
 
 ```php
 $student->courses()->detach();
 $student->courses()->attach($courseIds);
 ```
 
-This leaves the pivot table with exactly the courses that are checked in the edit form. `detach()` and `attach()` only change pivot rows; they do not delete the student or courses.
+`detach()` with no ID removes all of this student's current pivot links. `attach()` adds back the IDs checked in the form. The final links match the checkboxes. These calls do not delete the student or any course.
 
-## Page flow
-
-1. Open **Courses** and add one or more courses.
-2. Open **Students** and select **Add student**.
-3. Enter the student's details and check any courses they will take.
-4. Save the student. Their details and course enrollments are saved together.
-5. To change enrollments, open the student and select **Edit student and courses**.
-6. Check a course to attach it, or uncheck a course to detach it, then save changes.
-7. Open a course to see its enrolled students.
-
-## Main files
-
-| File | What it does |
-| --- | --- |
-| `app/Models/Student.php` | Student fields and the `courses()` relationship |
-| `app/Models/Course.php` | Course fields and the `students()` relationship |
-| `app/Http/Controllers/StudentController.php` | Student pages and course enrollment updates |
-| `app/Http/Controllers/CourseController.php` | Course pages and CRUD actions |
-| `routes/web.php` | Named routes for each page and action |
-| `database/migrations/` | Creates students, courses, and the pivot table |
-| `resources/views/students/` | Student list, forms, and enrollment page |
-| `resources/views/courses/` | Course list, forms, and enrolled students page |
-| `resources/views/layouts/app.blade.php` | Shared page layout and simple styling |
+This is a simple learning approach. It clears and recreates the student's course links each time the edit form is saved.
 
 ## Routes
 
-Routes are written one by one in `routes/web.php`, so each URL and controller action is easy to see. For example:
+All routes are written individually in `routes/web.php`. They use named routes so links and forms can refer to a route by name instead of repeating a URL.
+
+| Action | Student route name | Course route name |
+| --- | --- | --- |
+| List records | `students.index` | `courses.index` |
+| Show create form | `students.create` | `courses.create` |
+| Save new record | `students.store` | `courses.store` |
+| Show one record | `students.show` | `courses.show` |
+| Show edit form | `students.edit` | `courses.edit` |
+| Save changes | `students.update` | `courses.update` |
+| Delete record | `students.destroy` | `courses.destroy` |
+
+For example, the student list route is:
 
 ```php
 Route::get('/students', [StudentController::class, 'index'])->name('students.index');
-Route::post('/students', [StudentController::class, 'store'])->name('students.store');
 ```
 
-Blade pages use the route names to create links and forms, such as `route('students.index')`. View the full route list with:
+The route sends a `GET` request to `StudentController::index()`. Run this command to see every route:
 
 ```bash
 php artisan route:list
 ```
 
-The main route names are:
+## What happens when a form is submitted
 
-| Action | Student route | Course route |
-| --- | --- | --- |
-| List | `students.index` | `courses.index` |
-| Show add form | `students.create` | `courses.create` |
-| Save new record | `students.store` | `courses.store` |
-| Show one record | `students.show` | `courses.show` |
-| Show edit form | `students.edit` | `courses.edit` |
-| Save changes | `students.update` | `courses.update` |
-| Delete | `students.destroy` | `courses.destroy` |
-
-Student course selections are submitted through the student create and update routes.
-
-## What happens when you submit a form
-
-For example, adding a student follows this path:
+Adding a student follows this path:
 
 1. `resources/views/students/create.blade.php` displays the form.
-2. The form sends a `POST` request to the `students.store` route. `@csrf` adds Laravel's form security token.
-3. `StudentController::store()` validates the name and email.
-4. `Student::create($validated)` saves the student's details to `students`.
-5. `attach()` saves selected course links in `course_student`.
-6. Laravel redirects to the new student's page and displays a success message.
+2. The form sends a `POST` request to the `students.store` route.
+3. `@csrf` adds Laravel's security token to the form.
+4. `StudentController::store()` validates the submitted values.
+5. `Student::create()` saves the student fields.
+6. `attach()` saves the selected course links in `course_student`.
+7. Laravel redirects to the new student's page with a success message.
 
-Editing uses a `PUT` request. HTML forms do not support `PUT` directly, so Blade's `@method('PUT')` tells Laravel which request method to use. Deleting works the same way with `@method('DELETE')`.
+HTML forms only support `GET` and `POST`. The edit and delete forms use Blade's `@method('PUT')` and `@method('DELETE')` to tell Laravel which action they should perform.
 
-## What each controller action does
+## Controller actions
 
-The student and course controllers use the same simple CRUD pattern:
+Both controllers use the same CRUD pattern. CRUD means **Create, Read, Update, and Delete**.
 
-| Method | Purpose |
+| Action | What it does |
 | --- | --- |
 | `index` | Gets records and displays the list page |
-| `create` | Displays an empty form |
-| `store` | Validates and saves a new record; for students, attaches selected courses |
+| `create` | Displays a blank create form |
+| `store` | Validates and saves a new record |
 | `show` | Displays one record |
-| `edit` | Displays a form filled with the saved values |
-| `update` | Validates and saves edits; for students, attaches and detaches selected courses |
+| `edit` | Displays a form with the saved values |
+| `update` | Validates and saves changes |
 | `destroy` | Deletes a record |
 
-The `Student $student` and `Course $course` parameters use route model binding. For a URL such as `/students/4`, Laravel finds student 4 and passes the model into the controller. If there is no matching record, Laravel returns a not-found response.
+Student create and update also save course relationships. Course pages show how many students are enrolled and list the students for a course.
 
-## Validation rules in this project
+The controller parameters `Student $student` and `Course $course` use **route model binding**. For `/students/4`, Laravel finds student 4 and passes the model to the controller. If that student does not exist, Laravel returns a not-found response.
+
+## Validation
 
 | Field | Rule | Meaning |
 | --- | --- | --- |
-| Student name | `required|string|max:255` | A name must be provided and can be up to 255 characters |
-| Student email | `required|email|unique:students,email` | A valid email is required and must not already be used |
-| Course name | `required|string|max:255` | A course name must be provided |
-| Course code | `required|string|max:30|unique:courses,code` | A short, unique course code is required |
+| Student name | `required|string|max:255` | A name must be entered and can be up to 255 characters |
+| Student email | `required|email|unique:students,email` | A valid email must be entered and must be unique |
+| Course name | `required|string|max:255` | A course name must be entered |
+| Course code | `required|string|max:30|unique:courses,code` | A unique course code of up to 30 characters is required |
 | Course description | `nullable|string|max:2000` | A description is optional |
-| Selected course IDs | `sometimes|array` | Course selection is optional |
-| Each selected course | `exists:courses,id` | Every submitted ID must belong to an existing course |
+| `course_ids` | `nullable|array` | Course selection is optional and is sent as an array |
+| Each `course_ids` value | `exists:courses,id` | The selected course must exist |
 
-If validation fails, Laravel returns to the form and makes the error messages available to the Blade `@error` blocks beside each field.
+Update rules allow a student to keep their current email or a course to keep its current code. If validation fails, Laravel returns to the form. Blade's `@error` blocks display the matching message.
 
-## CRUD and validation
+## Main project files
 
-CRUD means **Create, Read, Update, and Delete**. Both students and courses have list, add, view, edit, and delete pages. Controllers validate form data before saving it. The models' `$fillable` lists allow only the fields used by these forms to be saved through `create()` and `update()`.
+| File or folder | Purpose |
+| --- | --- |
+| `app/Models/Student.php` | Student fields and the `courses()` relationship |
+| `app/Models/Course.php` | Course fields and the `students()` relationship |
+| `app/Http/Controllers/StudentController.php` | Student CRUD and course selection logic |
+| `app/Http/Controllers/CourseController.php` | Course CRUD logic |
+| `routes/web.php` | Manual named routes |
+| `database/migrations/` | Creates the student, course, and pivot tables |
+| `resources/views/students/` | Student list, create, edit, and show pages |
+| `resources/views/courses/` | Course list, create, edit, and show pages |
+| `resources/views/layouts/app.blade.php` | Shared layout and styling |
 
-Email addresses and course codes must be unique. When editing, the validation rule allows the record to keep its own existing email or code.
+The `$fillable` property in each model lists which fields can be saved through `create()` or `update()`. For example, a student's `name` and `email` are fillable; `course_ids` is not a student table field, so the controller handles it separately.
 
-## Useful Laravel commands
+## Useful commands
 
 ```bash
-php artisan migrate         # Create tables that have not been migrated
-php artisan migrate:status  # See which migrations have run
-php artisan route:list      # See the application's routes
+php artisan migrate         # Create tables for migrations that have not run
+php artisan migrate:status  # Show migration status
+php artisan route:list      # Show all routes
 php artisan view:clear      # Clear compiled Blade views
+php artisan serve           # Start the local development server
 ```
 
-## Common issues
+## Common problems
 
 - **Database connection error:** Check that MySQL is running and that the `.env` database values are correct.
-- **Unknown database:** Create the database named in `DB_DATABASE` before running migrations.
-- **App key missing:** Run `php artisan key:generate`.
-- **Duplicate email or course code:** Each email and course code must be unique.
-- **No courses to select:** Add courses first, then open a student page.
+- **Unknown database:** Create the database named by `DB_DATABASE` before running migrations.
+- **Application key missing:** Run `php artisan key:generate`.
+- **Duplicate email or course code:** Each student email and course code must be unique.
+- **No courses in the student form:** Add courses from the **Courses** page first.
+- **Course selection disappears after validation:** Check the validation message and select the courses again if needed.
