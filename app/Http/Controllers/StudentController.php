@@ -68,6 +68,9 @@ class StudentController extends Controller
         unset($validated['course_ids']);
 
         $student->update($validated);
+
+        // $student->courses()->sync($courseIds);
+
         $student->courses()->detach();
         $student->courses()->attach($courseIds);
 
