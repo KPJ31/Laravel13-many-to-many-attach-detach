@@ -27,7 +27,7 @@ class StudentController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:students,email',
-            'course_ids' => 'sometimes|array',
+            'course_ids' => 'nullable|array',
             'course_ids.*' => 'exists:courses,id',
         ]);
 
@@ -60,7 +60,7 @@ class StudentController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:students,email,'.$student->id,
-            'course_ids' => 'sometimes|array',
+            'course_ids' => 'nullable|array',
             'course_ids.*' => 'exists:courses,id',
         ]);
 
@@ -68,7 +68,8 @@ class StudentController extends Controller
         unset($validated['course_ids']);
 
         $student->update($validated);
-        $student->courses()->sync($courseIds);
+        $student->courses()->detach();
+        $student->courses()->attach($courseIds);
 
         return redirect()->route('students.show', $student)->with('success', 'Student updated.');
     }

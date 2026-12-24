@@ -129,13 +129,14 @@ When creating a student, `attach()` adds the selected course IDs to the pivot ta
 $student->courses()->attach($validated['course_ids']);
 ```
 
-When editing a student, `sync()` updates the pivot rows to match the checked courses:
+When editing a student, the controller first detaches all current course links, then attaches the checked course IDs:
 
 ```php
-$student->courses()->sync($courseIds);
+$student->courses()->detach();
+$student->courses()->attach($courseIds);
 ```
 
-If you uncheck a course, `sync()` removes that relationship from the pivot table. It does not delete the student or course. Newly checked courses are attached automatically.
+This leaves the pivot table with exactly the courses that are checked in the edit form. `detach()` and `attach()` only change pivot rows; they do not delete the student or courses.
 
 ## Page flow
 
@@ -214,7 +215,7 @@ The student and course controllers use the same simple CRUD pattern:
 | `store` | Validates and saves a new record; for students, attaches selected courses |
 | `show` | Displays one record |
 | `edit` | Displays a form filled with the saved values |
-| `update` | Validates and saves edits; for students, syncs selected courses |
+| `update` | Validates and saves edits; for students, attaches and detaches selected courses |
 | `destroy` | Deletes a record |
 
 The `Student $student` and `Course $course` parameters use route model binding. For a URL such as `/students/4`, Laravel finds student 4 and passes the model into the controller. If there is no matching record, Laravel returns a not-found response.
